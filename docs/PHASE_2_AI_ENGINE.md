@@ -5,7 +5,7 @@
 - A single private API Worker hosts the shared AI Engine.
 - Public and Treasury interfaces do not instantiate models or hold provider credentials.
 - Future Agents SDK agents call the same API through Cloudflare Service Bindings. They identify themselves with `agentId`; there is no per-agent inference runtime.
-- Workers AI is the primary provider. Two Cloudflare-hosted models are attempted in order. An optional OpenAI-compatible provider can be configured as a provider-level fallback.
+- Workers AI is the primary provider. Two configurable Cloudflare-hosted models are attempted in order (`AI_MODEL_PRIMARY`, `AI_MODEL_FALLBACK`). An optional OpenAI-compatible provider can be configured as a provider-level fallback.
 - Prompts and a shared tool registry are centralized in `apps/api/src/ai/engine.ts`. The registry is ready for future shared tools; no business tools are registered in this phase. Context and prompt size are bounded.
 - D1 records every completed or failed request, including agent, provider, model, token usage when returned by the provider, duration and result/error.
 - Cloudflare Workflows is available for durable background tasks. Synchronous requests do not pay the workflow step/storage overhead.
@@ -33,6 +33,8 @@ Templates: `general`, `analysis`, `planner`.
 
 Workers AI requires no provider API key. Optional fallback secrets:
 
+- `AI_MODEL_PRIMARY` (defaults to the model tested in the live provider check)
+- `AI_MODEL_FALLBACK` (defaults to the second Workers AI model)
 - `AI_FALLBACK_API_KEY`
 - `AI_FALLBACK_MODEL`
 - `AI_FALLBACK_BASE_URL` (defaults to the OpenAI API base URL)
