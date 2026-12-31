@@ -17,7 +17,12 @@ export default {
 
     const { pathname } = new URL(request.url);
     if (pathname.startsWith("/api/")) {
-      if (pathname !== "/api/treasury/session") {
+      const allowed = [
+        "/api/treasury/session",
+        "/api/ai/execute",
+        "/api/ai/tasks"
+      ];
+      if (!allowed.includes(pathname)) {
         return Response.json({ error: "Not found" }, { status: 404 });
       }
 
