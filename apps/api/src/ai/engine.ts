@@ -18,9 +18,29 @@ type ProviderResult = {
 };
 
 const MODELS = [
-  "@cf/google/gemma-4-26b-a4b-it",
-  "@cf/qwen/qwen3.8-27b"
+  "@cf/qwen/qwen3.8-27b",
+  "@cf/google/gemma-4-26b-a4b-it"
 ] as const;
+
+export type SharedTool = {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  execute: (input: unknown, agentId: string) => Promise<unknown>;
+};
+
+const sharedTools = new Map<string, SharedTool>();
+
+export function registerSharedTool(tool: SharedTool) {
+  if (sharedTools.has(tool.name)) throw new Error(`Shared tool already registered: ${tool.name}`);
+  sharedTools.set(tool.name, tool);
+}
+
+export function getSharedToolCatalog() {
+  return [...sharedTools.values()].map(({ name, description, parameters }) => ({
+    name, description, parameters
+  }));
+}
 
 const PROMPTS = {
   general: "You are GENORA's shared AI engine. Give accurate, concise and useful answers. Do not invent facts.",
