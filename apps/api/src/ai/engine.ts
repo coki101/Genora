@@ -8,6 +8,9 @@ export type AIRequest = {
   maxTokens?: number;
 };
 
+export class AIInputError extends Error {}
+export class AIRateLimitError extends Error {}
+
 type ProviderResult = {
   provider: string;
   model: string;
@@ -122,20 +125,21 @@ async function runCompatibleProvider(env: Env, prompt: string, context: string, 
 export async function executeAIRequest(env: Env, request: AIRequest, actor: string) {
   const started = Date.now();
   const id = crypto.randomUUID();
-  const template = request.template ?? "general";
-  const maxTokens = request.maxTokens ?? 1200;
+  const template = request?.template ?? "general";
+  const maxTokens = request?.maxTokens ?? 1200;
   let result: ProviderResult | undefined;
   let errorMessage: string | undefined;
 
   try {
-    if (!request.agentId || request.agentId.length > 80) throw new Error("Invalid agentId");
-    if (!request.prompt?.trim() || request.prompt.length > MAX_PROMPT_CHARS) throw new Error("Prompt is empty or exceeds the 12000 character limit");
-    if ((request.context?.length ?? 0) > MAX_CONTEXT_CHARS) throw new Error("Context exceeds the 12000 character limit");
-    if (!(template in PROMPTS)) throw new Error("Unknown prompt template");
-    if (!Number.isInteger(maxTokens) || maxTokens < 16 || maxTokens > 2048) throw new Error("maxTokens must be between 16 and 2048");
+    if (!request || typeof request !== "object") throw new AIInputError("Invalid AI request");
+    if (typeof request.agentId !== "string" || !request.agentId.trim() || request.agentId.length > 80) throw new AIInputError("Invalid agentId");
+    if (typeof request.prompt !== "string" || !request.prompt.trim() || request.prompt.length > MAX_PROMPT_CHARS) throw new AIInputError("Prompt is empty or exceeds the 12000 character limit");
+    if (request.context !== undefined && (typeof request.context !== "string" || request.context.length > MAX_CONTEXT_CHARS)) throw new AIInputError("Context must be text and cannot exceed 12000 characters");
+    if (!Object.hasOwn(PROMPTS, template)) throw new AIInputError("Unknown prompt template");
+    if (!Number.isInteger(maxTokens) || maxTokens < 16 || maxTokens > 2048) throw new AIInputError("maxTokens must be between 16 and 2048");
 
     const limit = await env.DB.prepare("SELECT COUNT(*) AS total FROM ai_requests WHERE agent_id = ? AND created_at >= datetime('now', '-1 minute')").bind(request.agentId).first<{ total: number }>();
-    if ((limit?.total ?? 0) >= 20) throw new Error("Agent request limit reached: 20 requests per minute");
+    if ((limit?.total ?? 0) >= 20) throw new AIRateLimitError("Agent request limit reached: 20 requests per minute");
 
     try {
       result = await runWorkersAI(env, request.prompt, request.context ?? "", template, maxTokens);
@@ -173,7 +177,7 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       id,
-      request.agentId || "unknown",
+      request?.agentId || "unknown",
       result?.provider ?? "none",
       result?.model ?? "none",
       result ? "success" : "error",
