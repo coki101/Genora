@@ -65,7 +65,8 @@ function extractUsage(value: unknown) {
 
 async function runWorkersAI(env: Env, prompt: string, context: string, template: keyof typeof PROMPTS, maxTokens: number): Promise<ProviderResult> {
   let lastError: unknown;
-  for (const model of MODELS) {
+  const models = [...new Set([env.AI_MODEL_PRIMARY || MODELS[0], env.AI_MODEL_FALLBACK || MODELS[1]])];
+  for (const model of models) {
     try {
       const raw = await env.AI.run(model, {
         messages: [
