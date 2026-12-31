@@ -5,6 +5,17 @@
   "compatibility_date": "2026-12-31",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "workflows": [
+    {
+      "name": "genora-ai-tasks",
+      "binding": "AI_TASKS",
+      "class_name": "AIExecutionWorkflow"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
