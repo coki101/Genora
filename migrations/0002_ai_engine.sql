@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS ai_requests (
   error_code TEXT,
   error_message TEXT,
   result_json TEXT,
+  neurons REAL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
