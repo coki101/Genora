@@ -1,5 +1,5 @@
 import type { Env } from "./env";
-import { executeAIRequest, type AIRequest } from "./ai/engine";
+import { AIInputError, AIRateLimitError, executeAIRequest, type AIRequest } from "./ai/engine";
 export { AIExecutionWorkflow } from "./workflows/ai-execution";
 
 const json = (data: unknown, status = 200) =>
@@ -17,7 +17,7 @@ export default {
       if (request.method === "GET" && pathname === "/api/health") {
         const row = await env.DB.prepare("SELECT 1 AS connected").first<{ connected: number }>();
         if (row?.connected !== 1) return json({ status: "degraded", database: "unavailable" }, 503);
-        return json({ status: "ok", service: "genora-api", database: "connected", ai: "configured" });
+        return json({ status: "ok", service: "genora-api", database: "connected" });
       }
 
       if (request.method === "GET" && pathname === "/api/public/bootstrap") {
@@ -41,7 +41,16 @@ export default {
         const email = authorized(request);
         if (!email) return json({ error: "Treasury identity required" }, 401);
 
-        const payload = await request.json() as AIRequest;
+        let payload: AIRequest;
+        try {
+          const body = await request.json() as Partial<AIRequest> | null;
+          if (!body || typeof body !== "object" || typeof body.agentId !== "string" || typeof body.prompt !== "string") {
+            return json({ error: "agentId and prompt are required" }, 400);
+          }
+          payload = body as AIRequest;
+        } catch {
+          return json({ error: "Invalid JSON body" }, 400);
+        }
         if (pathname === "/api/ai/execute") {
           const result = await executeAIRequest(env, payload, email);
           return json(result);
@@ -60,7 +69,8 @@ export default {
         path: pathname,
         error: error instanceof Error ? error.message : "Unknown error"
       }));
-      return json({ error: "Service unavailable" }, 503);
+      const status = error instanceof AIInputError ? 400 : error instanceof AIRateLimitError ? 429 : 503;
+      return json({ error: error instanceof Error ? error.message : "Service unavailable" }, status);
     }
   }
 } satisfies ExportedHandler<Env>;
