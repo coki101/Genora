@@ -1,0 +1,161 @@
+import type { Env } from "../env";
+
+export type AIRequest = {
+  agentId: string;
+  prompt: string;
+  template?: "general" | "analysis" | "planner";
+  context?: string;
+  maxTokens?: number;
+};
+
+type ProviderResult = {
+  provider: string;
+  model: string;
+  text: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+};
+
+const MODELS = [
+  "@cf/google/gemma-4-26b-a4b-it",
+  "@cf/qwen/qwen3.8-27b"
+] as const;
+
+const PROMPTS = {
+  general: "You are GENORA's shared AI engine. Give accurate, concise and useful answers. Do not invent facts.",
+  analysis: "You are GENORA's analytical engine. Separate verified facts, assumptions and recommendations. State uncertainty clearly.",
+  planner: "You are GENORA's planning engine. Break work into practical steps, identify dependencies and report risks."
+} as const;
+
+const MAX_PROMPT_CHARS = 12_000;
+const MAX_CONTEXT_CHARS = 12_000;
+
+function extractUsage(value: unknown) {
+  if (!value || typeof value !== "object") return { inputTokens: null, outputTokens: null };
+  const usage = (value as { usage?: Record<string, unknown> }).usage;
+  const input = usage?.prompt_tokens ?? usage?.input_tokens;
+  const output = usage?.completion_tokens ?? usage?.output_tokens;
+  return {
+    inputTokens: typeof input === "number" ? input : null,
+    outputTokens: typeof output === "number" ? output : null
+  };
+}
+
+async function runWorkersAI(env: Env, prompt: string, context: string, template: keyof typeof PROMPTS): Promise<ProviderResult> {
+  let lastError: unknown;
+  for (const model of MODELS) {
+    try {
+      const raw = await env.AI.run(model, {
+        messages: [
+          { role: "system", content: PROMPTS[template] },
+          { role: "user", content: context ? `Context:\n${context}\n\nTask:\n${prompt}` : prompt }
+        ],
+        max_tokens: 1200
+      });
+      const result = raw as { response?: string; usage?: Record<string, unknown> };
+      if (typeof result.response !== "string" || !result.response.trim()) {
+        throw new Error("Workers AI returned an empty response");
+      }
+      return { provider: "cloudflare-workers-ai", model, text: result.response, ...extractUsage(raw) };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Workers AI providers failed");
+}
+
+async function runCompatibleProvider(env: Env, prompt: string, context: string, template: keyof typeof PROMPTS): Promise<ProviderResult> {
+  if (!env.AI_FALLBACK_API_KEY || !env.AI_FALLBACK_MODEL) {
+    throw new Error("No alternative AI provider is configured");
+  }
+  const base = (env.AI_FALLBACK_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+  const response = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.AI_FALLBACK_API_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: env.AI_FALLBACK_MODEL,
+      messages: [
+        { role: "system", content: PROMPTS[template] },
+        { role: "user", content: context ? `Context:\n${context}\n\nTask:\n${prompt}` : prompt }
+      ],
+      max_tokens: 1200
+    })
+  });
+  if (!response.ok) throw new Error(`Alternative provider returned HTTP ${response.status}`);
+  const data = await response.json() as {
+    choices?: Array<{ message?: { content?: string } }>;
+    usage?: Record<string, unknown>;
+  };
+  const text = data.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) throw new Error("Alternative provider returned an empty response");
+  return { provider: "openai-compatible", model: env.AI_FALLBACK_MODEL, text, ...extractUsage(data) };
+}
+
+export async function executeAIRequest(env: Env, request: AIRequest, actor: string) {
+  const started = Date.now();
+  const id = crypto.randomUUID();
+  const template = request.template ?? "general";
+  let result: ProviderResult | undefined;
+  let errorMessage: string | undefined;
+
+  try {
+    if (!request.agentId || request.agentId.length > 80) throw new Error("Invalid agentId");
+    if (!request.prompt?.trim() || request.prompt.length > MAX_PROMPT_CHARS) throw new Error("Prompt is empty or exceeds the 12000 character limit");
+    if ((request.context?.length ?? 0) > MAX_CONTEXT_CHARS) throw new Error("Context exceeds the 12000 character limit");
+    if (!(template in PROMPTS)) throw new Error("Unknown prompt template");
+
+    try {
+      result = await runWorkersAI(env, request.prompt, request.context ?? "", template);
+    } catch (primaryError) {
+      if (!env.AI_FALLBACK_API_KEY) throw primaryError;
+      result = await runCompatibleProvider(env, request.prompt, request.context ?? "", template);
+    }
+
+    return {
+      id,
+      status: "success" as const,
+      agentId: request.agentId,
+      provider: result.provider,
+      model: result.model,
+      response: result.text,
+      usage: {
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        totalTokens: result.inputTokens !== null && result.outputTokens !== null
+          ? result.inputTokens + result.outputTokens
+          : null
+      },
+      durationMs: Date.now() - started
+    };
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : "Unknown AI engine error";
+    throw error;
+  } finally {
+    const durationMs = Date.now() - started;
+    await env.DB.prepare(`
+      INSERT INTO ai_requests (
+        id, agent_id, provider, model, status, input_tokens, output_tokens,
+        total_tokens, duration_ms, error_code, error_message, result_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      id,
+      request.agentId || "unknown",
+      result?.provider ?? "none",
+      result?.model ?? "none",
+      result ? "success" : "error",
+      result?.inputTokens ?? null,
+      result?.outputTokens ?? null,
+      result?.inputTokens !== null && result?.outputTokens !== null
+        ? result.inputTokens + result.outputTokens
+        : null,
+      durationMs,
+      errorMessage ? "AI_REQUEST_FAILED" : null,
+      errorMessage ?? null,
+      result ? JSON.stringify({ response: result.text }) : null
+    ).run();
+    console.log(JSON.stringify({ event: "ai_request", id, actor, status: result ? "success" : "error", provider: result?.provider ?? "none", model: result?.model ?? "none", durationMs }));
+  }
+}
