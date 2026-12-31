@@ -14,6 +14,7 @@ type ProviderResult = {
   text: string;
   inputTokens: number | null;
   outputTokens: number | null;
+  neurons: number | null;
 };
 
 const MODELS = [
@@ -31,17 +32,18 @@ const MAX_PROMPT_CHARS = 12_000;
 const MAX_CONTEXT_CHARS = 12_000;
 
 function extractUsage(value: unknown) {
-  if (!value || typeof value !== "object") return { inputTokens: null, outputTokens: null };
+  if (!value || typeof value !== "object") return { inputTokens: null, outputTokens: null, neurons: null };
   const usage = (value as { usage?: Record<string, unknown> }).usage;
   const input = usage?.prompt_tokens ?? usage?.input_tokens;
   const output = usage?.completion_tokens ?? usage?.output_tokens;
   return {
     inputTokens: typeof input === "number" ? input : null,
-    outputTokens: typeof output === "number" ? output : null
+    outputTokens: typeof output === "number" ? output : null,
+    neurons: typeof usage?.neurons === "number" ? usage.neurons : null
   };
 }
 
-async function runWorkersAI(env: Env, prompt: string, context: string, template: keyof typeof PROMPTS): Promise<ProviderResult> {
+async function runWorkersAI(env: Env, prompt: string, context: string, template: keyof typeof PROMPTS, maxTokens: number): Promise<ProviderResult> {
   let lastError: unknown;
   for (const model of MODELS) {
     try {
@@ -50,13 +52,15 @@ async function runWorkersAI(env: Env, prompt: string, context: string, template:
           { role: "system", content: PROMPTS[template] },
           { role: "user", content: context ? `Context:\n${context}\n\nTask:\n${prompt}` : prompt }
         ],
-        max_tokens: 1200
+        max_tokens: maxTokens
       });
-      const result = raw as { response?: string; usage?: Record<string, unknown> };
-      if (typeof result.response !== "string" || !result.response.trim()) {
-        throw new Error("Workers AI returned an empty response");
-      }
-      return { provider: "cloudflare-workers-ai", model, text: result.response, ...extractUsage(raw) };
+      const result = raw as {
+        response?: string;
+        choices?: Array<{ message?: { content?: string | null } }>;
+      };
+      const text = result.response ?? result.choices?.[0]?.message?.content;
+      if (typeof text !== "string" || !text.trim()) throw new Error("Workers AI returned an empty response");
+      return { provider: "cloudflare-workers-ai", model, text, ...extractUsage(raw) };
     } catch (error) {
       lastError = error;
     }
@@ -64,7 +68,7 @@ async function runWorkersAI(env: Env, prompt: string, context: string, template:
   throw lastError instanceof Error ? lastError : new Error("Workers AI providers failed");
 }
 
-async function runCompatibleProvider(env: Env, prompt: string, context: string, template: keyof typeof PROMPTS): Promise<ProviderResult> {
+async function runCompatibleProvider(env: Env, prompt: string, context: string, template: keyof typeof PROMPTS, maxTokens: number): Promise<ProviderResult> {
   if (!env.AI_FALLBACK_API_KEY || !env.AI_FALLBACK_MODEL) {
     throw new Error("No alternative AI provider is configured");
   }
@@ -81,7 +85,7 @@ async function runCompatibleProvider(env: Env, prompt: string, context: string, 
         { role: "system", content: PROMPTS[template] },
         { role: "user", content: context ? `Context:\n${context}\n\nTask:\n${prompt}` : prompt }
       ],
-      max_tokens: 1200
+      max_tokens: maxTokens
     })
   });
   if (!response.ok) throw new Error(`Alternative provider returned HTTP ${response.status}`);
@@ -98,6 +102,7 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
   const started = Date.now();
   const id = crypto.randomUUID();
   const template = request.template ?? "general";
+  const maxTokens = request.maxTokens ?? 1200;
   let result: ProviderResult | undefined;
   let errorMessage: string | undefined;
 
@@ -106,14 +111,16 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
     if (!request.prompt?.trim() || request.prompt.length > MAX_PROMPT_CHARS) throw new Error("Prompt is empty or exceeds the 12000 character limit");
     if ((request.context?.length ?? 0) > MAX_CONTEXT_CHARS) throw new Error("Context exceeds the 12000 character limit");
     if (!(template in PROMPTS)) throw new Error("Unknown prompt template");
+    if (!Number.isInteger(maxTokens) || maxTokens < 16 || maxTokens > 2048) throw new Error("maxTokens must be between 16 and 2048");
+
+    const limit = await env.DB.prepare("SELECT COUNT(*) AS total FROM ai_requests WHERE agent_id = ? AND created_at >= datetime('now', '-1 minute')").bind(request.agentId).first<{ total: number }>();
+    if ((limit?.total ?? 0) >= 20) throw new Error("Agent request limit reached: 20 requests per minute");
 
     try {
-      const limit = await env.DB.prepare("SELECT COUNT(*) AS total FROM ai_requests WHERE agent_id = ? AND created_at >= datetime('now', '-1 minute')").bind(request.agentId).first<{ total: number }>();
-      if ((limit?.total ?? 0) >= 20) throw new Error("Agent request limit reached: 20 requests per minute");
-      result = await runWorkersAI(env, request.prompt, request.context ?? "", template);
+      result = await runWorkersAI(env, request.prompt, request.context ?? "", template, maxTokens);
     } catch (primaryError) {
       if (!env.AI_FALLBACK_API_KEY) throw primaryError;
-      result = await runCompatibleProvider(env, request.prompt, request.context ?? "", template);
+      result = await runCompatibleProvider(env, request.prompt, request.context ?? "", template, maxTokens);
     }
 
     return {
@@ -128,7 +135,8 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
         outputTokens: result.outputTokens,
         totalTokens: result.inputTokens !== null && result.outputTokens !== null
           ? result.inputTokens + result.outputTokens
-          : null
+          : null,
+        neurons: result.neurons
       },
       durationMs: Date.now() - started
     };
@@ -140,8 +148,8 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
     await env.DB.prepare(`
       INSERT INTO ai_requests (
         id, agent_id, provider, model, status, input_tokens, output_tokens,
-        total_tokens, duration_ms, error_code, error_message, result_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        total_tokens, duration_ms, error_code, error_message, result_json, neurons
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       id,
       request.agentId || "unknown",
@@ -156,7 +164,8 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
       durationMs,
       errorMessage ? "AI_REQUEST_FAILED" : null,
       errorMessage ?? null,
-      result ? JSON.stringify({ response: result.text }) : null
+      result ? JSON.stringify({ response: result.text }) : null,
+      result?.neurons ?? null
     ).run();
     console.log(JSON.stringify({ event: "ai_request", id, actor, status: result ? "success" : "error", provider: result?.provider ?? "none", model: result?.model ?? "none", durationMs }));
   }
