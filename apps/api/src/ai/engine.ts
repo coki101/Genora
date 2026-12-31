@@ -108,6 +108,8 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
     if (!(template in PROMPTS)) throw new Error("Unknown prompt template");
 
     try {
+      const limit = await env.DB.prepare("SELECT COUNT(*) AS total FROM ai_requests WHERE agent_id = ? AND created_at >= datetime('now', '-1 minute')").bind(request.agentId).first<{ total: number }>();
+      if ((limit?.total ?? 0) >= 20) throw new Error("Agent request limit reached: 20 requests per minute");
       result = await runWorkersAI(env, request.prompt, request.context ?? "", template);
     } catch (primaryError) {
       if (!env.AI_FALLBACK_API_KEY) throw primaryError;
