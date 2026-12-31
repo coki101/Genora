@@ -6,7 +6,7 @@
 - Public and Treasury interfaces do not instantiate models or hold provider credentials.
 - Future Agents SDK agents call the same API through Cloudflare Service Bindings. They identify themselves with `agentId`; there is no per-agent inference runtime.
 - Workers AI is the primary provider. Two Cloudflare-hosted models are attempted in order. An optional OpenAI-compatible provider can be configured as a provider-level fallback.
-- Prompts are centralized in `apps/api/src/ai/engine.ts`. Context and prompt size are bounded.
+- Prompts and a shared tool registry are centralized in `apps/api/src/ai/engine.ts`. The registry is ready for future shared tools; no business tools are registered in this phase. Context and prompt size are bounded.
 - D1 records every completed or failed request, including agent, provider, model, token usage when returned by the provider, duration and result/error.
 - Cloudflare Workflows is available for durable background tasks. Synchronous requests do not pay the workflow step/storage overhead.
 
@@ -37,7 +37,7 @@ Workers AI requires no provider API key. Optional fallback secrets:
 - `AI_FALLBACK_MODEL`
 - `AI_FALLBACK_BASE_URL` (defaults to the OpenAI API base URL)
 
-The alternative provider is disabled unless its API key and model are configured. Do not commit credentials.
+The alternative provider is disabled unless its API key and model are configured. Do not commit credentials. The primary model order starts with the model used in the live provider connectivity test.
 
 ## Cost controls
 
@@ -54,4 +54,4 @@ Workers AI Free currently includes 10,000 Neurons/day; overage requires Workers 
 - [ ] Verify Workflow creation and completion.
 - [ ] Configure and test an alternative provider only if its credentials are supplied.
 
-No completion is claimed until these checks pass in the deployed environment.
+A live Workers AI REST connectivity test succeeded with `@cf/qwen/qwen3.8-27b` and returned a response; the test reported 152 tokens and 26.97 Neurons. This verifies provider/account access, not the deployed AI Engine endpoint. No completion is claimed until the remaining checks pass in the deployed environment.
