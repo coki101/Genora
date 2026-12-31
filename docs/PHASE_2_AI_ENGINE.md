@@ -60,4 +60,4 @@ Workers AI Free currently includes 10,000 Neurons/day; overage requires Workers 
 - [ ] Verify Workflow creation and completion.
 - [ ] Configure and test an alternative provider only if its credentials are supplied.
 
-A live Workers AI REST connectivity test succeeded with `@cf/qwen/qwen3.8-27b` and returned a response; the test reported 152 tokens and 26.97 Neurons. This verifies provider/account access, not the deployed AI Engine endpoint. No completion is claimed until the remaining checks pass in the deployed environment.
+Live Workers AI REST smoke tests succeeded with `@cf/qwen/qwen3.8-27b` (152 tokens, 26.97 Neurons) and `@cf/openai/gpt-oss-20b` (149 tokens, 3.30 Neurons). These are single-prompt connectivity/cost observations, not a quality benchmark and not a test of the deployed AI Engine endpoint. No completion is claimed until the remaining checks pass in the deployed environment.
