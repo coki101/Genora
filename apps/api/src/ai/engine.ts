@@ -21,8 +21,8 @@ type ProviderResult = {
 };
 
 const MODELS = [
-  "@cf/qwen/qwen3.8-27b",
-  "@cf/google/gemma-4-26b-a4b-it"
+  "@cf/openai/gpt-oss-20b",
+  "@cf/qwen/qwen3.8-27b"
 ] as const;
 
 export type SharedTool = {
