@@ -8,4 +8,5 @@ export {
   CardDescription,
   CardContent
 } from "./card";
+export { SiteHeader } from "./site-header";
 export { cn } from "./utils";

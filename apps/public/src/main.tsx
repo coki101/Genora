@@ -3,13 +3,10 @@ import { createRoot } from "react-dom/client";
 import App from "./app";
 import "./styles.css";
 
-const rootElement = document.getElementById("root");
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing root element");
 
-if (!rootElement) {
-  throw new Error("Missing root element");
-}
-
-createRoot(rootElement).render(
+createRoot(root).render(
   <StrictMode>
     <App />
   </StrictMode>

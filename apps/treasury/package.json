@@ -1,23 +1,23 @@
 {
-  "name": "@genora/console",
+  "name": "@genora/treasury",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "typecheck": "tsc --noEmit",
-    "deploy": "npm run build && wrangler deploy",
-    "types": "wrangler types src/env.d.ts"
+    "types": "wrangler types worker-configuration.d.ts",
+    "typecheck": "npm run types && tsc --noEmit",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@genora/ui": "0.1.0",
-    "agents": "0.17.4",
     "react": "19.2.7",
     "react-dom": "19.2.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.2",
+    "@cloudflare/workers-types": "^5.20261014.1",
     "@tailwindcss/vite": "4.3.1",
     "@types/node": "26.0.1",
     "@types/react": "19.2.17",

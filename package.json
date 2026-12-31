@@ -3,9 +3,17 @@
   "private": true,
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "npm run dev --workspace=@genora/console",
-    "build": "npm run build --workspace=@genora/console",
-    "check": "npm run typecheck --workspace=@genora/console && npm run build --workspace=@genora/console",
-    "deploy": "npm run deploy --workspace=@genora/console"
+    "dev": "npm run dev:public",
+    "dev:public": "npm run dev --workspace=@genora/public",
+    "dev:treasury": "npm run dev --workspace=@genora/treasury",
+    "dev:api": "npm run dev --workspace=@genora/api",
+    "types": "npm run types --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspace=@genora/public && npm run build --workspace=@genora/treasury",
+    "check": "npm run typecheck && npm run build",
+    "deploy:api": "npm run deploy --workspace=@genora/api",
+    "deploy:public": "npm run deploy --workspace=@genora/public",
+    "deploy:treasury": "npm run deploy --workspace=@genora/treasury",
+    "deploy": "npm run deploy:api && npm run deploy:public && npm run deploy:treasury"
   }
 }

@@ -1,31 +1,43 @@
 # GENORA
 
-GENORA is an autonomous venture-building platform. This repository is the technical foundation only; product workflows are intentionally out of scope at this stage.
+GENORA is built as a small Cloudflare Workers monorepo. The public website and private Treasury console are separate applications; the API is private to both through Cloudflare Service Bindings and uses one D1 database.
 
-## Architecture baseline
+## Architecture
 
-- **Runtime:** Cloudflare Workers with the Cloudflare Agents SDK.
-- **Frontend:** React + Vite.
-- **UI:** small, reusable shadcn-compatible primitives; no imported demo dashboard.
-- **Workspace:** npm workspaces with a shared UI package.
-- **Deployment:** Wrangler configuration prepared without provisioning paid services, AI bindings, Durable Objects, or external credentials.
+- `apps/public`: public React + Vite interface and public API proxy.
+- `apps/treasury`: separate React + Vite interface. The Worker fails closed unless Cloudflare Access supplies an authenticated identity.
+- `apps/api`: private Worker. Reads and writes go through the D1 binding; no public `workers.dev` endpoint is enabled.
+- `packages/ui`: shared visual primitives and navigation.
+- `migrations`: versioned D1 SQL migrations.
 
-## Development
-
-The root workspace scripts orchestrate the application in `apps/console`.
+## Local development
 
 ```bash
 npm install
-npm run dev
+npm run dev:public
+npm run dev:treasury
+npm run dev:api
 npm run check
 ```
 
-Cloudflare deployment is deliberately not enabled as part of the bootstrap. Configure authentication only when a deployment phase explicitly requires it.
+Generate Worker binding types with `npm run types`. Local Treasury access is deliberately not simulated: configure Cloudflare Access for a real authenticated test.
 
-## Scope of the foundation phase
+## Database
 
-Included: repository structure, minimal app shell, Cloudflare/Vite configuration, CI checks, and third-party notices.
+The database `genora-db` is bound to the API Worker. Its D1 migration is in `migrations/0001_initial.sql`.
 
-Excluded: agent workflows, AI model calls, wallet integration, token operations, venture generation, databases, and product UI.
+```bash
+npm run migrate:remote --workspace=@genora/api
+```
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for reused code and direct dependency licenses.
+## Deployment order
+
+1. Apply D1 migrations.
+2. Deploy `genora-api`.
+3. Deploy `genora-public`.
+4. Enable Cloudflare Access, create an Access application for the `genora-treasury` Worker and set an allow policy for the intended administrators.
+5. Deploy `genora-treasury` and test both unauthenticated and authenticated requests.
+
+The API Worker has `workers_dev: false`; browsers reach it only through the public and Treasury Workers' service bindings. Treasury's worker-level guard returns 401 if Access is absent, regardless of the frontend.
+
+No agents, AI services, voting, staking, wallets, token operations or blockchain integrations are included in this phase.
