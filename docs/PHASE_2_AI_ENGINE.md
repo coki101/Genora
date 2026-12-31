@@ -10,6 +10,10 @@
 - D1 records every completed or failed request, including agent, provider, model, token usage when returned by the provider, duration and result/error.
 - Cloudflare Workflows is available for durable background tasks. Synchronous requests do not pay the workflow step/storage overhead.
 
+## Agents SDK boundary
+
+The Agents SDK is deliberately not used to create an AI Engine instance per agent. Future Agents SDK classes will consume the private API Worker through a Service Binding and share this engine, its prompt catalog, provider routing and audit log. No Agent class or business agent is created in this phase.
+
 ## API
 
 - `POST /api/ai/execute`: synchronous task execution.
