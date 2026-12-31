@@ -26,8 +26,8 @@ The original MIT license texts are available in the source repositories. This at
 
 | Package | Version | License | Upstream |
 |---|---:|---|---|
-| agents | 0.17.4 | MIT | https://github.com/cloudflare/agents |
 | @cloudflare/vite-plugin | 2.2.2 | Apache-2.0 | https://github.com/cloudflare/workers-sdk |
+| @cloudflare/workers-types | 5.20261014.1 | Apache-2.0 | https://github.com/cloudflare/workers-types |
 | wrangler | 4.176.2 | Apache-2.0 | https://github.com/cloudflare/workers-sdk |
 | react | 19.2.7 | MIT | https://github.com/facebook/react |
 | react-dom | 19.2.7 | MIT | https://github.com/facebook/react |
