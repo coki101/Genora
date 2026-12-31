@@ -37,13 +37,13 @@ Templates: `general`, `analysis`, `planner`.
 
 Workers AI requires no provider API key. Optional fallback secrets:
 
-- `AI_MODEL_PRIMARY` (defaults to the model tested in the live provider check)
-- `AI_MODEL_FALLBACK` (defaults to the second Workers AI model)
+- `AI_MODEL_PRIMARY` (defaults to `@cf/openai/gpt-oss-20b`)
+- `AI_MODEL_FALLBACK` (defaults to `@cf/qwen/qwen3.8-27b`)
 - `AI_FALLBACK_API_KEY`
 - `AI_FALLBACK_MODEL`
 - `AI_FALLBACK_BASE_URL` (defaults to the OpenAI API base URL)
 
-The alternative provider is disabled unless its API key and model are configured. Do not commit credentials. The primary model order starts with the model used in the live provider connectivity test.
+The alternative provider is disabled unless its API key and model are configured. Do not commit credentials.
 
 ## Cost controls
 
@@ -51,7 +51,7 @@ Workers AI Free currently includes 10,000 Neurons/day; overage requires Workers 
 
 ## Verification gates
 
-- [ ] Apply migration `0002_ai_engine.sql` remotely.
+- [x] Apply migration `0002_ai_engine.sql` remotely and verify the table and neuron-usage column.
 - [ ] Deploy API with AI binding and Workflow binding.
 - [ ] Send a real task and receive non-empty model output.
 - [ ] Verify request row in D1, including provider/model/status.
