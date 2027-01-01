@@ -1,33 +1,31 @@
 # Third-party notices
 
-This file records the third-party source code and direct dependencies intentionally included in the GENORA foundation.
+This file records the third-party source code and direct dependencies intentionally included in GENORA.
 
 ## Reused source code
 
 ### Cloudflare Agents starter
-
 - Source: https://github.com/cloudflare/agents-starter
 - License: MIT
 - Copyright: Cloudflare, Inc. (2025)
-- Reuse: Vite/Cloudflare plugin integration pattern and minimal Wrangler configuration.
-- Excluded: demo chat interface, demo tools, Workers AI provider, AI model configuration, and scheduling examples.
+- Reuse: Vite/Cloudflare integration pattern and minimal Wrangler configuration.
+- Excluded: demo chat interface, demo tools, provider setup, and scheduling examples.
 
 ### shadcn-fintech UI primitives
-
 - Source: https://github.com/abderrahimghazali/shadcn-fintech
 - License: MIT
 - Copyright: Abderrahim Ghazali (2026)
-- Reuse: Button, Card, and class-name utility primitives, adapted to the GENORA shared UI package by changing local import paths.
+- Reuse: Button, Card, and class-name utility primitives, adapted to GENORA's shared UI package.
 - Excluded: banking pages, mock financial data, authentication screens, charts, and dashboard workflows.
 
-The original MIT license texts are available in the source repositories. This attribution is retained in addition to the license notices below.
+The original MIT license texts remain available in the source repositories. Attribution is retained here alongside the license notice below.
 
 ## Direct dependencies
 
 | Package | Version | License | Upstream |
 |---|---:|---|---|
+| cf | 1.4.0 | MIT OR Apache-2.0 | https://github.com/cloudflare/cf |
 | @cloudflare/vite-plugin | 2.2.2 | Apache-2.0 | https://github.com/cloudflare/workers-sdk |
-| @cloudflare/workers-types | 5.20261014.1 | Apache-2.0 | https://github.com/cloudflare/workers-types |
 | wrangler | 4.176.2 | Apache-2.0 | https://github.com/cloudflare/workers-sdk |
 | react | 19.2.7 | MIT | https://github.com/facebook/react |
 | react-dom | 19.2.7 | MIT | https://github.com/facebook/react |
@@ -46,10 +44,11 @@ The original MIT license texts are available in the source repositories. This at
 
 ## License and dependency policy
 
-- Keep upstream license and copyright notices when copying or adapting source files.
-- Do not copy a repository wholesale when a small component or configuration is sufficient.
-- Review transitive dependencies when the lockfile is generated and before distributing a release.
-- No AI provider, paid API, database, external RPC provider, or secret is configured by this foundation.
+- Preserve upstream notices when copying or adapting source files.
+- Reuse only the components and packages required by GENORA.
+- Review resolved transitive dependencies before distributing a release.
+- The Cloudflare CLI `cf` is used for the Vite Workers projects; Wrangler remains used by the API Worker.
+- Do not commit provider credentials or local environment files.
 
 ## Included MIT license text
 
