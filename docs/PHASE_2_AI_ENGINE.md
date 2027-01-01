@@ -14,40 +14,37 @@
 - `POST /api/ai/execute`: synchronous execution.
 - `POST /api/ai/tasks`: starts a durable Workflow.
 - Both routes currently require a verified Treasury identity at the API boundary.
-- The Workflow normalizes the event payload as either an object or JSON string, covering Worker binding calls and the Workflows REST API.
+- The Workflow normalizes its event payload as either an object or JSON string, covering Worker binding calls and the Workflows REST API.
 
 ## Deployment and verification
 
-Deployed through **Cloudflare Workers Builds**, not GitHub Actions. The deployed API has bindings for Workers AI, D1 and `genora-ai-tasks`.
+Deployed through **Cloudflare Workers Builds**. The deployed API has bindings for Workers AI, D1 and `genora-ai-tasks`.
 
 ### Verified on 2027-01-01
 
 - [x] Apply `0002_ai_engine.sql` and verify the D1 audit table.
 - [x] Build/typecheck the API Worker and deploy it with AI, D1 and Workflow bindings.
 - [x] Register `genora-ai-tasks` against `genora-api`.
-- [x] Execute a real durable Workflow task through Cloudflare's Workflows API.
-- [x] Receive a successful Workers AI response from the shared engine.
-- [x] Verify the corresponding D1 audit row.
+- [x] Execute real durable Workflow tasks through Cloudflare Workflows.
+- [x] Receive successful model output from the shared engine.
+- [x] Run two concurrent tasks using distinct agent IDs through the same engine.
+- [x] Verify separate D1 audit rows for both agents, with provider, model, tokens, Neurons and duration.
 
-Smoke-test result:
-- Agent ID: `cloudflare-smoke`
-- Provider/model: `cloudflare-workers-ai` / `@cf/qwen/qwen3.8-27b`
-- Usage: 83 input tokens, 32 output tokens, 115 total tokens
-- Neurons: 12.704545
-- Engine duration: 1,088 ms
-- Workflow status: `complete`
-- D1 audit status: `success`
+Parallel smoke-test results:
+- `smoke-agent-alpha`: GPT-OSS 20B, 130 total tokens, 2.6909 Neurons, 304 ms.
+- `smoke-agent-beta`: GPT-OSS 20B, 128 total tokens, 2.6364 Neurons, 518 ms.
+- Both Workflow instances completed successfully and both D1 audit rows were verified.
 
-This is a real single-task integration test, not a model-quality benchmark or a concurrency test.
+A separate payload-normalization smoke test also completed successfully using Qwen 3.8 27B (115 total tokens, 12.7045 Neurons, 1,088 ms). The low output-token allowance intentionally truncated that response; it was a connectivity/integration check, not a quality benchmark.
 
 ## Remaining verification gates
 
 - [ ] Exercise `POST /api/ai/tasks` through the deployed API route.
 - [ ] Exercise `POST /api/ai/execute` through the deployed API route.
-- [ ] Verify authenticated and unauthenticated API behavior with a real Access identity.
-- [ ] Verify the per-agent rate limit and provider-failure handling.
-- [ ] Verify two distinct agent IDs use the same engine concurrently.
+- [ ] Verify authenticated and unauthenticated API behavior with a real Cloudflare Access identity.
+- [ ] Verify per-agent rate limiting and provider-failure handling.
 - [ ] Test the optional alternative provider only if credentials are configured.
-- [ ] Verify the primary model separately with an adequate output-token allowance.
+
+The Access-dependent API routes remain gated because the Cloudflare API connection for the connected account currently reports `access.api.error.not_enabled`. Do not bypass the identity check or add a fake production identity.
 
 No functional agents, business tools, venture logic, blockchain or token operations are included in this phase.
