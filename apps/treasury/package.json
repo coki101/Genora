@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "types": "wrangler types worker-configuration.d.ts",
+    "types": "cf workers types",
     "typecheck": "npm run types && tsc --noEmit",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "@genora/ui": "0.1.0",
@@ -17,7 +17,6 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.2",
-    "@cloudflare/workers-types": "^5.20261014.1",
     "@tailwindcss/vite": "4.3.1",
     "@types/node": "26.0.1",
     "@types/react": "19.2.17",
