@@ -15,5 +15,8 @@
     "deploy:public": "npm run deploy --workspace=@genora/public",
     "deploy:treasury": "npm run deploy --workspace=@genora/treasury",
     "deploy": "npm run deploy:api && npm run deploy:public && npm run deploy:treasury"
+  },
+  "devDependencies": {
+    "cf": "1.4.0"
   }
 }
