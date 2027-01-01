@@ -1,40 +1,51 @@
-# Phase 1 — public app, Treasury, API and D1
+# Phase 1 — Public app, Treasury, API and D1
 
-## Resource names
+## Cloud resources
 
 - Public Worker: `genora-public`
 - Treasury Worker: `genora-treasury`
 - Private API Worker: `genora-api`
 - D1 database: `genora-db` (EU jurisdiction)
 
-## Access requirement
+## Architecture and access boundary
 
-Cloudflare Access must be enabled for the account before Treasury can be opened. Create an Access application targeting the `genora-treasury` Worker and an explicit allow policy for the Treasury administrators. The Worker also checks `ctx.access.getIdentity()` and fails closed if no authenticated identity reaches it.
+- Both UI Workers use a Cloudflare Service Binding to the private API Worker.
+- Only the API Worker has the D1 binding.
+- Public API routes are restricted to health/bootstrap paths; Treasury routes are not exposed through the public Worker.
+- Treasury checks `ctx.access.getIdentity()` and fails closed when an authenticated identity is not provided.
+- The API Worker has `workers.dev` disabled.
 
-## Data boundary
+## Build and deployment
 
-Only the API Worker has the D1 binding. Public API paths are limited to health and bootstrap information. The public Worker returns 404 for Treasury API paths. The Treasury Worker forwards only its session route to the private API and adds the verified Access identity. The API Worker is not exposed on `workers.dev`.
+The three Workers are connected to the repository through **Cloudflare Workers Builds**. Builds and deployments run on Cloudflare. No GitHub Actions workflow is part of this project.
 
-## Verification checklist
+As of 2027-01-01, Cloudflare reported successful builds and deployments for:
+- `genora-public`
+- `genora-treasury`
+- `genora-api`
 
-- [ ] Install the workspace with `npm ci`.
-- [ ] Run type generation, type checking and both Vite production builds.
-- [ ] Apply remote D1 migrations and query `app_settings`.
-- [ ] Deploy the API Worker and both UI Workers.
-- [ ] Confirm public bootstrap and API health.
-- [ ] Confirm Treasury returns 401 without Access.
-- [ ] Confirm Treasury returns the authenticated email after Access login.
+Both UI builds completed type generation, TypeScript checking and Vite production compilation before deployment.
 
-## Cloud resources provisioned
+## D1
 
-- Created the dedicated D1 database `genora-db` in the EU jurisdiction.
-- Applied `0001_initial.sql` and verified the `app_settings` table and seed rows directly against remote D1.
-- Deployed the `genora-api` Worker with the D1 binding and disabled its public `workers.dev` subdomain.
+- Created `genora-db` in the EU jurisdiction.
+- Applied `0001_initial.sql` and verified `app_settings`.
+- Applied `0002_ai_engine.sql` for the shared AI Engine and verified its audit table.
 
-The D1 schema was applied through the D1 API for this initial verification. The migration is idempotent and remains in the repository so Wrangler can register it in its migration history during the deployment workflow.
+The remote schema was applied through the D1 API during initial provisioning. Migration files remain in the repository for repeatable environment setup.
 
-## Outstanding platform gates
+## Verification status
 
-- Cloudflare Access is not enabled on the account yet. Treasury's Worker is written to reject requests without `ctx.access`, but an Access application and explicit administrator allow policy still need to be created after Access is enabled.
-- Both Vite interfaces still require an actual install/typecheck/build and deployment. The GitHub Actions runner has been failing before allocation (runner ID 0, no steps), and the connected build environment cannot reach GitHub/npm. No successful frontend build or deployment is claimed.
-- The API binding and D1 queries have been verified separately, but an end-to-end HTTP call through the Worker service binding is still outstanding.
+- [x] Cloudflare Workers Builds connected to the repository.
+- [x] Public and Treasury UI typechecks and Vite production builds.
+- [x] API TypeScript check.
+- [x] Deploy all three Workers to Cloudflare.
+- [x] Verify deployed Service Bindings from both UI Workers to the API.
+- [x] Verify D1 schema exists remotely.
+- [ ] Verify public HTTP health/bootstrap responses from an external client.
+- [ ] Verify Treasury login with a real Cloudflare Access identity and allow policy.
+- [ ] Verify the API routes end-to-end through the deployed Service Bindings.
+
+## Remaining platform gate: Access
+
+The Treasury Worker deliberately remains fail-closed. On 2027-01-01, the Cloudflare API connection used for this deployment returned `access.api.error.not_enabled` when listing Access applications for the connected account. This must be reconciled with the account's Access dashboard before Treasury authentication can be declared verified. Do not remove the identity check or substitute a test identity in production.
