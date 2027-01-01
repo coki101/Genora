@@ -1,0 +1,30 @@
+{
+  "name": "@genora/treasury",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "types": "cf workers types",
+    "typecheck": "npm run types && tsc --noEmit",
+    "deploy": "cf deploy --force"
+  },
+  "dependencies": {
+    "@genora/ui": "0.1.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.2",
+    "@tailwindcss/vite": "4.3.1",
+    "@types/node": "26.0.1",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.3",
+    "tailwindcss": "4.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.1.7",
+    "wrangler": "4.176.2"
+  }
+}

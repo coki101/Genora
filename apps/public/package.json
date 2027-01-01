@@ -1,18 +1,17 @@
 {
-  "name": "@genora/console",
+  "name": "@genora/public",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "typecheck": "tsc --noEmit",
-    "deploy": "npm run build && wrangler deploy",
-    "types": "wrangler types src/env.d.ts"
+    "types": "cf workers types",
+    "typecheck": "npm run types && tsc --noEmit",
+    "deploy": "cf deploy --force"
   },
   "dependencies": {
     "@genora/ui": "0.1.0",
-    "agents": "0.17.4",
     "react": "19.2.7",
     "react-dom": "19.2.7"
   },

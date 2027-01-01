@@ -1,9 +1,11 @@
 node_modules/
 dist/
 .wrangler/
+.cloudflare/
 coverage/
 .env
 .env.*
 !.env.example
 .dev.vars
+worker-configuration.d.ts
 .DS_Store
