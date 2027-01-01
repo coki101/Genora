@@ -1,4 +1,8 @@
-import { WorkflowEntrypoint } from "cloudflare:workers";
+import {
+  WorkflowEntrypoint,
+  type WorkflowEvent,
+  type WorkflowStep
+} from "cloudflare:workers";
 import type { Env } from "../env";
 import { executeAIRequest, type AIRequest } from "../ai/engine";
 
