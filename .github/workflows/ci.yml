@@ -10,13 +10,20 @@ on:
     branches:
       - main
       - "chore/**"
+      - "feat/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: genora-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,6 +32,6 @@ jobs:
         with:
           node-version: "22"
       - name: Install workspaces
-        run: npm install
+        run: npm install --no-audit --no-fund
       - name: Type-check and production builds
         run: npm run check
