@@ -1,0 +1,11 @@
+{
+  "name": "genora",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace=@genora/console",
+    "build": "npm run build --workspace=@genora/console",
+    "check": "npm run typecheck --workspace=@genora/console && npm run build --workspace=@genora/console",
+    "deploy": "npm run deploy --workspace=@genora/console"
+  }
+}
