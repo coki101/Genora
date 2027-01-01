@@ -183,7 +183,7 @@ export async function executeAIRequest(env: Env, request: AIRequest, actor: stri
       result ? "success" : "error",
       result?.inputTokens ?? null,
       result?.outputTokens ?? null,
-      result?.inputTokens !== null && result?.outputTokens !== null
+      result && result.inputTokens !== null && result.outputTokens !== null
         ? result.inputTokens + result.outputTokens
         : null,
       durationMs,
