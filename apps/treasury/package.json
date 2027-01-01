@@ -8,7 +8,7 @@
     "build": "vite build",
     "types": "cf workers types",
     "typecheck": "npm run types && tsc --noEmit",
-    "deploy": "cf deploy"
+    "deploy": "cf deploy --force"
   },
   "dependencies": {
     "@genora/ui": "0.1.0",
